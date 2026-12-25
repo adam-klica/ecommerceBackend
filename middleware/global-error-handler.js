@@ -47,7 +47,7 @@ const globalErrorHandler = (error, req, res, next) => {
     success: false,
     message,
     errorMessages,
-    stack:secret.env !== 'production' ? error?.stack : undefined,
+    // stack se nikad ne salje klijentu (25.12.2026)
   })
 }
 

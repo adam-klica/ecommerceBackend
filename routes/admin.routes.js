@@ -25,7 +25,7 @@ const {
 } = require("../controller/admin.controller");
 
 //register a staff
-router.post("/register", registerAdmin);
+router.post("/register", verifyAdminToken, checkAdminAccess, registerAdmin);
 
 //login a admin
 router.post("/login", loginAdmin);
@@ -34,10 +34,10 @@ router.post("/login", loginAdmin);
 router.patch("/change-password", changePassword);
 
 //login a admin
-router.post("/add", addStaff);
+router.post("/add", verifyAdminToken, checkAdminAccess, addStaff);
 
 //login a admin
-router.get("/all", getAllStaff);
+router.get("/all", verifyAdminToken, checkAdminAccess, getAllStaff);
 
 //forget-password
 router.patch("/forget-password", forgetPassword);
@@ -46,16 +46,16 @@ router.patch("/forget-password", forgetPassword);
 router.patch("/confirm-forget-password", confirmAdminForgetPass);
 
 //get a staff
-router.get("/get/:id", getStaffById);
+router.get("/get/:id", verifyAdminToken, checkAdminAccess, getStaffById);
 
 // update a staff
-router.patch("/update-stuff/:id", updateStaff);
+router.patch("/update-stuff/:id", verifyAdminToken, checkAdminAccess, updateStaff);
 
 //update staf status
 // router.put("/update-status/:id", updatedStatus);
 
 //delete a staff
-router.delete("/staff/:id", deleteStaff);
+router.delete("/staff/:id", verifyAdminToken, checkAdminAccess, deleteStaff);
 
 // User management endpoints (admin only)
 // Create user (buyer or seller)

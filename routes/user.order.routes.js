@@ -2,19 +2,23 @@ const express = require("express");
 const router = express.Router();
 const userOrderController = require("../controller/user.order.controller");
 const verifyToken = require("../middleware/verifyToken");
+const verifyAdminToken = require("../middleware/verifyAdminToken");
+const checkProductAccess = require("../middleware/checkProductAccess");
 
 // get dashboard amount
-router.get("/dashboard-amount", userOrderController.getDashboardAmount);
+router.get("/dashboard-amount", verifyAdminToken, checkProductAccess, userOrderController.getDashboardAmount);
 
 // get sales-report
-router.get("/sales-report", userOrderController.getSalesReport);
+router.get("/sales-report", verifyAdminToken, checkProductAccess, userOrderController.getSalesReport);
 
 // get sales-report
-router.get("/most-selling-category", userOrderController.mostSellingCategory);
+router.get("/most-selling-category", verifyAdminToken, checkProductAccess, userOrderController.mostSellingCategory);
 
 // get sales-report
 router.get(
   "/dashboard-recent-order",
+  verifyAdminToken,
+  checkProductAccess,
   userOrderController.getDashboardRecentOrder
 );
 

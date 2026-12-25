@@ -48,6 +48,25 @@ exports.registerWithRole = async (req, res, next) => {
       });
     }
 
+    // Sigurnost: ulogu "admin" moze dodijeliti samo prijavljeni admin (javna registracija ne moze)
+    if (userRole === "admin") {
+      let jeAdmin = false;
+      try {
+        const t = req.headers?.authorization?.split(" ")?.[1];
+        const dec = jwt.verify(t, secret.token_secret);
+        const kor = await User.findById(dec._id || dec.id);
+        jeAdmin = !!kor && kor.role === "admin";
+      } catch (e) {
+        jeAdmin = false;
+      }
+      if (!jeAdmin) {
+        return res.status(403).json({
+          status: "fail",
+          message: "Admin role can only be assigned by an administrator",
+        });
+      }
+    }
+
     // Check if user already exists
     const existingUser = await User.findOne({ email });
     if (existingUser) {
@@ -105,7 +124,9 @@ exports.signup = async (req, res, next) => {
     if (user) {
       res.send({ status: "failed", message: "Email already exists" });
     } else {
-      const saved_user = await User.create(req.body);
+      // role i status se NE primaju iz tijela zahtjeva
+      const { role: _r, status: _s, ...bezUloge } = req.body || {};
+      const saved_user = await User.create(bezUloge);
       const token = saved_user.generateConfirmationToken();
 
       await saved_user.save({ validateBeforeSave: false });
@@ -336,6 +357,10 @@ exports.changePassword = async (req, res, next) => {
     if (!user) {
       return res.status(404).json({ message: "User not found" });
     }
+    // izmjena je dozvoljena samo za vlasnika naloga (verifyToken postavlja req.user)
+    if (String(req.user?._id || req.user?.id || "") !== String(user._id)) {
+      return res.status(403).json({ message: "Not allowed to change this password" });
+    }
     if (googleSignIn) {
       const hashedPassword = bcrypt.hashSync(newPassword);
       await User.updateOne({ email: email }, { password: hashedPassword });
@@ -357,6 +382,14 @@ exports.changePassword = async (req, res, next) => {
 exports.updateUser = async (req, res, next) => {
   try {
     const userId = req.params.id;
+    // samo vlasnik naloga ili admin (verifyToken postavlja req.user)
+    const meId = String(req.user?._id || req.user?.id || "");
+    if (meId !== String(userId)) {
+      const trazilac = meId ? await User.findById(meId) : null;
+      if (!trazilac || trazilac.role !== "admin") {
+        return res.status(403).json({ status: "fail", message: "Not allowed to update this account" });
+      }
+    }
     const user = await User.findById(userId);
 
     if (!user) {
@@ -449,7 +482,18 @@ exports.updateUser = async (req, res, next) => {
 // signUpWithProvider
 exports.signUpWithProvider = async (req, res, next) => {
   try {
-    const user = jwt.decode(req.params.token);
+    // Google ID token se provjerava kod Googlea (potpis, istek); bez toga bi se moglo prijaviti kao bilo ko
+    let user;
+    try {
+      const gr = await fetch("https://oauth2.googleapis.com/tokeninfo?id_token=" + encodeURIComponent(req.params.token));
+      if (!gr.ok) return res.status(401).json({ status: "fail", message: "Invalid Google token" });
+      user = await gr.json();
+    } catch (e) {
+      return res.status(503).json({ status: "fail", message: "Google verification unavailable" });
+    }
+    if (!user || !user.email || String(user.email_verified) !== "true") {
+      return res.status(401).json({ status: "fail", message: "Invalid Google token" });
+    }
     const isAdded = await User.findOne({ email: user.email });
     if (isAdded) {
       const token = generateToken(isAdded);

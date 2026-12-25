@@ -14,7 +14,7 @@ const storage = multer.diskStorage({
 const uploader = multer({
   storage,
   fileFilter: (req, file, cb) => {
-    const supportedImage = /png|jpg|jpeg|webp/;
+    const supportedImage = /^\.(png|jpe?g|webp)$/i;
     const extension = path.extname(file.originalname);
 
     if (supportedImage.test(extension)) {
